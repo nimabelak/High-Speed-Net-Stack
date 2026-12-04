@@ -305,6 +305,19 @@ static const struct net_device_ops ieee80211_dataif_ops = {
 };
 ```
 
+The function ieee80211_if_setup() assigns ieee80211_dataif_ops to dev->netdev_ops. This establishes which operations are used by this network device. As shown earlier, the table assigns ieee80211_subif_start_xmit to ndo_start_xmit.
+
+```c
+static void ieee80211_if_setup(struct net_device *dev)
+{
+    ether_setup(dev);
+    dev->priv_flags &= ~IFF_TX_SKB_SHARING;
+    dev->priv_flags |= IFF_NO_QUEUE;
+    dev->netdev_ops = &ieee80211_dataif_ops;
+    dev->needs_free_netdev = true;
+};
+```
+
 This confirms the connection between the callback declaration and the
 runtime trace: mac80211 assigns `ieee80211_subif_start_xmit` to
 `ndo_start_xmit`, and ftrace records that function beneath

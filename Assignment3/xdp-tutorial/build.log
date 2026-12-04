@@ -1,0 +1,65 @@
+make: Entering directory '/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib'
+
+  libxdp
+make -C xdp-tools BUILD_STATIC_ONLY=1 libxdp  
+make[1]: Entering directory '/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/xdp-tools'
+
+lib
+make[2]: Entering directory '/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/xdp-tools/lib'
+
+  libxdp
+make[3]: Entering directory '/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/xdp-tools/lib/libxdp'
+gcc -O2 -g -I/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/install/include -DHAVE_ZLIB -DHAVE_ELF -std=gnu11 -Wextra -Werror -DBPF_DIR_MNT=\"/sys/fs/bpf\" -DBPF_OBJECT_PATH=\"/usr/local/lib/bpf\" -DMAX_DISPATCHER_ACTIONS=10 -DTOOLS_VERSION=\""1.5.6"\" -DLIBBPF_VERSION=\"1.6.0\" -DRUNDIR=\"/run\" -DHAVE_BPFTOOL -DHAVE_LIBBPF_PERF_BUFFER__CONSUME -DHAVE_LIBBPF_BTF__LOAD_FROM_KERNEL_BY_ID -DHAVE_LIBBPF_BTF__TYPE_CNT -DHAVE_LIBBPF_BPF_OBJECT__NEXT_MAP -DHAVE_LIBBPF_BPF_OBJECT__NEXT_PROGRAM -DHAVE_LIBBPF_BPF_PROGRAM__INSN_CNT -DHAVE_LIBBPF_BPF_PROGRAM__TYPE -DHAVE_LIBBPF_BPF_PROGRAM__FLAGS -DHAVE_LIBBPF_BPF_PROGRAM__EXPECTED_ATTACH_TYPE -DHAVE_LIBBPF_BPF_MAP_CREATE -DHAVE_LIBBPF_PERF_BUFFER__NEW_RAW -DHAVE_LIBBPF_BPF_XDP_ATTACH -DHAVE_LIBBPF_BPF_MAP__SET_AUTOCREATE -DHAVE_LIBBPF_BPF_PROG_TEST_RUN_OPTS -DHAVE_LIBBPF_BPF_XDP_QUERY -DHAVE_SECURE_GETENV -DDEBUG -D_LARGEFILE64_SOURCE -D_FILE_OFFSET_BITS=64 -I/usr/include/x86_64-linux-gnu/  -I../../headers  -D LIBXDP_STATIC=1 -Wall -I../../headers -c libxdp.c -o staticobjs/libxdp.o
+gcc -O2 -g -I/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/install/include -DHAVE_ZLIB -DHAVE_ELF -std=gnu11 -Wextra -Werror -DBPF_DIR_MNT=\"/sys/fs/bpf\" -DBPF_OBJECT_PATH=\"/usr/local/lib/bpf\" -DMAX_DISPATCHER_ACTIONS=10 -DTOOLS_VERSION=\""1.5.6"\" -DLIBBPF_VERSION=\"1.6.0\" -DRUNDIR=\"/run\" -DHAVE_BPFTOOL -DHAVE_LIBBPF_PERF_BUFFER__CONSUME -DHAVE_LIBBPF_BTF__LOAD_FROM_KERNEL_BY_ID -DHAVE_LIBBPF_BTF__TYPE_CNT -DHAVE_LIBBPF_BPF_OBJECT__NEXT_MAP -DHAVE_LIBBPF_BPF_OBJECT__NEXT_PROGRAM -DHAVE_LIBBPF_BPF_PROGRAM__INSN_CNT -DHAVE_LIBBPF_BPF_PROGRAM__TYPE -DHAVE_LIBBPF_BPF_PROGRAM__FLAGS -DHAVE_LIBBPF_BPF_PROGRAM__EXPECTED_ATTACH_TYPE -DHAVE_LIBBPF_BPF_MAP_CREATE -DHAVE_LIBBPF_PERF_BUFFER__NEW_RAW -DHAVE_LIBBPF_BPF_XDP_ATTACH -DHAVE_LIBBPF_BPF_MAP__SET_AUTOCREATE -DHAVE_LIBBPF_BPF_PROG_TEST_RUN_OPTS -DHAVE_LIBBPF_BPF_XDP_QUERY -DHAVE_SECURE_GETENV -DDEBUG -D_LARGEFILE64_SOURCE -D_FILE_OFFSET_BITS=64 -I/usr/include/x86_64-linux-gnu/  -I../../headers  -D LIBXDP_STATIC=1 -Wall -I../../headers -c xsk.c -o staticobjs/xsk.o
+m4 -DBPF_DIR_MNT=\"/sys/fs/bpf\" -DBPF_OBJECT_PATH=\"/usr/local/lib/bpf\" -DMAX_DISPATCHER_ACTIONS=10 -DTOOLS_VERSION=\""1.5.6"\" -DLIBBPF_VERSION=\"1.6.0\" -DRUNDIR=\"/run\" -DHAVE_BPFTOOL -DHAVE_LIBBPF_PERF_BUFFER__CONSUME -DHAVE_LIBBPF_BTF__LOAD_FROM_KERNEL_BY_ID -DHAVE_LIBBPF_BTF__TYPE_CNT -DHAVE_LIBBPF_BPF_OBJECT__NEXT_MAP -DHAVE_LIBBPF_BPF_OBJECT__NEXT_PROGRAM -DHAVE_LIBBPF_BPF_PROGRAM__INSN_CNT -DHAVE_LIBBPF_BPF_PROGRAM__TYPE -DHAVE_LIBBPF_BPF_PROGRAM__FLAGS -DHAVE_LIBBPF_BPF_PROGRAM__EXPECTED_ATTACH_TYPE -DHAVE_LIBBPF_BPF_MAP_CREATE -DHAVE_LIBBPF_PERF_BUFFER__NEW_RAW -DHAVE_LIBBPF_BPF_XDP_ATTACH -DHAVE_LIBBPF_BPF_MAP__SET_AUTOCREATE -DHAVE_LIBBPF_BPF_PROG_TEST_RUN_OPTS -DHAVE_LIBBPF_BPF_XDP_QUERY -DHAVE_SECURE_GETENV -DDEBUG -D_LARGEFILE64_SOURCE -D_FILE_OFFSET_BITS=64 xdp-dispatcher.c.in > xdp-dispatcher.c || ( ret=$?; rm -f xdp-dispatcher.c; exit $ret )
+clang -target bpf -Wall -Wno-unused-value -Wno-pointer-sign -Wno-compare-distinct-pointer-types -Wno-visibility -Werror -fno-stack-protector -I/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/install/include -DBPF_DIR_MNT=\"/sys/fs/bpf\" -DBPF_OBJECT_PATH=\"/usr/local/lib/bpf\" -DMAX_DISPATCHER_ACTIONS=10 -DTOOLS_VERSION=\""1.5.6"\" -DLIBBPF_VERSION=\"1.6.0\" -DRUNDIR=\"/run\" -DHAVE_BPFTOOL -DHAVE_LIBBPF_PERF_BUFFER__CONSUME -DHAVE_LIBBPF_BTF__LOAD_FROM_KERNEL_BY_ID -DHAVE_LIBBPF_BTF__TYPE_CNT -DHAVE_LIBBPF_BPF_OBJECT__NEXT_MAP -DHAVE_LIBBPF_BPF_OBJECT__NEXT_PROGRAM -DHAVE_LIBBPF_BPF_PROGRAM__INSN_CNT -DHAVE_LIBBPF_BPF_PROGRAM__TYPE -DHAVE_LIBBPF_BPF_PROGRAM__FLAGS -DHAVE_LIBBPF_BPF_PROGRAM__EXPECTED_ATTACH_TYPE -DHAVE_LIBBPF_BPF_MAP_CREATE -DHAVE_LIBBPF_PERF_BUFFER__NEW_RAW -DHAVE_LIBBPF_BPF_XDP_ATTACH -DHAVE_LIBBPF_BPF_MAP__SET_AUTOCREATE -DHAVE_LIBBPF_BPF_PROG_TEST_RUN_OPTS -DHAVE_LIBBPF_BPF_XDP_QUERY -DHAVE_SECURE_GETENV -DDEBUG -D_LARGEFILE64_SOURCE -D_FILE_OFFSET_BITS=64  -I/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/install/include -I/usr/include/x86_64-linux-gnu/ -I../../headers -I/usr/include/x86_64-linux-gnu/  -I../../headers -I/usr/include/x86_64-linux-gnu/  -O2 -c -g -o xdp-dispatcher.o xdp-dispatcher.c
+gcc -r -nostdlib -Wl,-z,noexecstack,--format=binary -L/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/libbpf/src -o xdp-dispatcher.embed.o xdp-dispatcher.o
+objcopy  --rename-section .data=.rodata,alloc,load,readonly,data,contents xdp-dispatcher.embed.o
+clang -target bpf -Wall -Wno-unused-value -Wno-pointer-sign -Wno-compare-distinct-pointer-types -Wno-visibility -Werror -fno-stack-protector -I/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/install/include -DBPF_DIR_MNT=\"/sys/fs/bpf\" -DBPF_OBJECT_PATH=\"/usr/local/lib/bpf\" -DMAX_DISPATCHER_ACTIONS=10 -DTOOLS_VERSION=\""1.5.6"\" -DLIBBPF_VERSION=\"1.6.0\" -DRUNDIR=\"/run\" -DHAVE_BPFTOOL -DHAVE_LIBBPF_PERF_BUFFER__CONSUME -DHAVE_LIBBPF_BTF__LOAD_FROM_KERNEL_BY_ID -DHAVE_LIBBPF_BTF__TYPE_CNT -DHAVE_LIBBPF_BPF_OBJECT__NEXT_MAP -DHAVE_LIBBPF_BPF_OBJECT__NEXT_PROGRAM -DHAVE_LIBBPF_BPF_PROGRAM__INSN_CNT -DHAVE_LIBBPF_BPF_PROGRAM__TYPE -DHAVE_LIBBPF_BPF_PROGRAM__FLAGS -DHAVE_LIBBPF_BPF_PROGRAM__EXPECTED_ATTACH_TYPE -DHAVE_LIBBPF_BPF_MAP_CREATE -DHAVE_LIBBPF_PERF_BUFFER__NEW_RAW -DHAVE_LIBBPF_BPF_XDP_ATTACH -DHAVE_LIBBPF_BPF_MAP__SET_AUTOCREATE -DHAVE_LIBBPF_BPF_PROG_TEST_RUN_OPTS -DHAVE_LIBBPF_BPF_XDP_QUERY -DHAVE_SECURE_GETENV -DDEBUG -D_LARGEFILE64_SOURCE -D_FILE_OFFSET_BITS=64  -I/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/install/include -I/usr/include/x86_64-linux-gnu/ -I../../headers -I/usr/include/x86_64-linux-gnu/  -I../../headers -I/usr/include/x86_64-linux-gnu/  -O2 -c -g -o xsk_def_xdp_prog.o xsk_def_xdp_prog.c
+gcc -r -nostdlib -Wl,-z,noexecstack,--format=binary -L/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/libbpf/src -o xsk_def_xdp_prog.embed.o xsk_def_xdp_prog.o
+objcopy  --rename-section .data=.rodata,alloc,load,readonly,data,contents xsk_def_xdp_prog.embed.o
+clang -target bpf -Wall -Wno-unused-value -Wno-pointer-sign -Wno-compare-distinct-pointer-types -Wno-visibility -Werror -fno-stack-protector -I/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/install/include -DBPF_DIR_MNT=\"/sys/fs/bpf\" -DBPF_OBJECT_PATH=\"/usr/local/lib/bpf\" -DMAX_DISPATCHER_ACTIONS=10 -DTOOLS_VERSION=\""1.5.6"\" -DLIBBPF_VERSION=\"1.6.0\" -DRUNDIR=\"/run\" -DHAVE_BPFTOOL -DHAVE_LIBBPF_PERF_BUFFER__CONSUME -DHAVE_LIBBPF_BTF__LOAD_FROM_KERNEL_BY_ID -DHAVE_LIBBPF_BTF__TYPE_CNT -DHAVE_LIBBPF_BPF_OBJECT__NEXT_MAP -DHAVE_LIBBPF_BPF_OBJECT__NEXT_PROGRAM -DHAVE_LIBBPF_BPF_PROGRAM__INSN_CNT -DHAVE_LIBBPF_BPF_PROGRAM__TYPE -DHAVE_LIBBPF_BPF_PROGRAM__FLAGS -DHAVE_LIBBPF_BPF_PROGRAM__EXPECTED_ATTACH_TYPE -DHAVE_LIBBPF_BPF_MAP_CREATE -DHAVE_LIBBPF_PERF_BUFFER__NEW_RAW -DHAVE_LIBBPF_BPF_XDP_ATTACH -DHAVE_LIBBPF_BPF_MAP__SET_AUTOCREATE -DHAVE_LIBBPF_BPF_PROG_TEST_RUN_OPTS -DHAVE_LIBBPF_BPF_XDP_QUERY -DHAVE_SECURE_GETENV -DDEBUG -D_LARGEFILE64_SOURCE -D_FILE_OFFSET_BITS=64  -I/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/install/include -I/usr/include/x86_64-linux-gnu/ -I../../headers -I/usr/include/x86_64-linux-gnu/  -I../../headers -I/usr/include/x86_64-linux-gnu/  -O2 -c -g -o xsk_def_xdp_prog_5.3.o xsk_def_xdp_prog_5.3.c
+gcc -r -nostdlib -Wl,-z,noexecstack,--format=binary -L/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/libbpf/src -o xsk_def_xdp_prog_5.3.embed.o xsk_def_xdp_prog_5.3.o
+objcopy  --rename-section .data=.rodata,alloc,load,readonly,data,contents xsk_def_xdp_prog_5.3.embed.o
+ar rcs libxdp.a staticobjs/libxdp.o staticobjs/xsk.o xdp-dispatcher.embed.o xsk_def_xdp_prog.embed.o xsk_def_xdp_prog_5.3.embed.o
+sed -e "s|@PREFIX@|/usr/local|" \
+		-e "s|@LIBDIR@|/usr/local/lib|" \
+		-e "s|@VERSION@|"1.5.6"|" \
+		< libxdp.pc.template > libxdp.pc
+make[3]: Leaving directory '/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/xdp-tools/lib/libxdp'
+make[2]: Leaving directory '/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/xdp-tools/lib'
+make[1]: Leaving directory '/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/xdp-tools'
+make -C xdp-tools DESTDIR=../../.././install PREFIX= BUILD_STATIC_ONLY=1 libxdp_install 
+make[1]: Entering directory '/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/xdp-tools'
+
+lib
+make[2]: Entering directory '/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/xdp-tools/lib'
+
+  libxdp
+make[3]: Entering directory '/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/xdp-tools/lib/libxdp'
+make[3]: Nothing to be done for 'all'.
+make[3]: Leaving directory '/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/xdp-tools/lib/libxdp'
+make[2]: Leaving directory '/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/xdp-tools/lib'
+make[2]: Entering directory '/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/xdp-tools/lib'
+
+  libxdp
+make[3]: Entering directory '/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/xdp-tools/lib/libxdp'
+make[3]: Nothing to be done for 'all'.
+make[3]: Leaving directory '/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/xdp-tools/lib/libxdp'
+install -m 0755 -d ../../.././install/include/xdp
+make -C libxdp install
+make[3]: Entering directory '/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/xdp-tools/lib/libxdp'
+install -d -m 0755 ../../.././install/include/xdp
+install -d -m 0755 ../../.././install/lib
+install -d -m 0755 ../../.././install/lib/pkgconfig
+install -d -m 0755 ../../.././install/lib/bpf
+install -m 0644 ../../headers/xdp/libxdp.h ../../headers/xdp/parsing_helpers.h ../../headers/xdp/prog_dispatcher.h ../../headers/xdp/xdp_helpers.h ../../headers/xdp/xdp_sample.bpf.h ../../headers/xdp/xdp_sample_common.bpf.h ../../headers/xdp/xdp_sample_shared.h ../../headers/xdp/xdp_stats_kern.h ../../headers/xdp/xdp_stats_kern_user.h ../../headers/xdp/xsk.h ../../.././install/include/xdp/
+install -m 0644 ./libxdp.pc ../../.././install/lib/pkgconfig/
+cp -fpR  ./libxdp.a ../../.././install/lib
+install -m 0644 xdp-dispatcher.o xsk_def_xdp_prog.o xsk_def_xdp_prog_5.3.o ../../.././install/lib/bpf
+install -m 0755 -d ../../.././install/share/man/man3
+install -m 0644 libxdp.3 ../../.././install/share/man/man3
+make[3]: Leaving directory '/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/xdp-tools/lib/libxdp'
+make[2]: Leaving directory '/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/xdp-tools/lib'
+make[1]: Leaving directory '/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib/xdp-tools'
+make: Leaving directory '/home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/lib'
