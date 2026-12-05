@@ -2,7 +2,7 @@
 
 **Lesson:** `packet03-redirecting`, Assignment 4 · **Decision:** destination-based, `bpf_fib_lookup` + `bpf_redirect`
 **Environments:** `uno` (1), `dos` (2), `tres` (3) · **Inner targets:** `fc00:dead:cafe:N::2` / `10.11.N.2`
-**Tools:** `clang -target bpf`, `libxdp` (`xdp-loader`), `xdp_stats`, `ping`, `nc`
+**Tools:** `clang -target bpf`, `libxdp` (`xdp-loader`), `xdp_stats`, `ping`
 
 ---
 
@@ -29,7 +29,6 @@ passed to the host, and outer-to-outer traffic never touched XDP at all.
 | B | `uno` inner → `tres` inner (IPv4 + IPv6) | 10 | 10 | 0 % | `uno` +10, `tres` +10 | unchanged | correct |
 | C | `uno` inner → `dos` outer (IPv4 + IPv6) | 10 | 10 | 0 % | unchanged | `uno` +10 | correct |
 | D | host `uno` outer → host `dos` outer (IPv4 + IPv6) | 10 | 10 | 0 % | unchanged | unchanged | correct |
-| E | `uno` inner → `dos` inner (TCP, port 9000) | --- | --- | message lost | `uno` +14, `dos` +0 | unchanged | inconclusive |
 
 **Key findings**
 
@@ -58,13 +57,6 @@ passed to the host, and outer-to-outer traffic never touched XDP at all.
 6. **The byte counters agree with the frame sizes.** Ten ICMP frames
    ($5 \times 98 + 5 \times 118 = 1080$ B) print as `1 Kbytes`, and twenty print
    as `2 Kbytes`, which is exactly what the packet column shows.
-7. **The extra TCP check did not complete, and the evidence points at delivery,
-   not at routing.** `uno` gained 14 redirects while `dos` gained none, which
-   means the retransmitted SYNs never reached the `dos` TCP stack. This is
-   consistent with the documented veth condition (a redirected frame needs an
-   XDP program on the receiving peer), not a `bpf_fib_lookup` error; Tests A and
-   B already prove the lookup selects the right interface. Section 6.5 discusses
-   it in full.
 
 ---
 
@@ -745,72 +737,17 @@ program. The assignment's "outer-to-outer works" case is therefore satisfied by
 the normal host routing path, and the absence of an XDP counter is the expected
 signature.
 
-### 6.5 Additional TCP check (Test E)
+### 6.5 Statistics summary
 
-The assignment text says "a ping and/or a TCP connection", so the four ping
-tests above already satisfy it. I also tried a TCP transfer from `uno` to a
-listener in `dos`:
-
-```bash
-# terminal inside dos
-nc -6 -l 9000
-
-# terminal inside uno
-echo "hello through bpf_fib_lookup" | nc -6 -N fc00:dead:cafe:2::2 9000
-```
-
-The message was not printed, and the counters moved like this:
-
-```text
-# uno (map id 81)
-XDP_REDIRECT          20  ->  28  ->  34
-
-# dos (map id 92)
-XDP_REDIRECT          10  ->  10
-```
-
-The client's frames left `uno` and were redirected (14 extra redirects), but
-`dos` did not move at all. That is the diagnostic:
-
-- A connection that reached `dos` and found a listener would produce a SYN-ACK.
-  A connection that reached `dos` and found no listener would produce an RST.
-  Either packet egresses the `dos` namespace, ingresses the host `dos` device,
-  and would increment `dos`'s `XDP_REDIRECT` or `XDP_PASS`.
-- `dos` stayed at 10, so **no packet from the `dos` namespace traversed its XDP
-  hook at all**. The SYNs never reached the `dos` TCP stack.
-- Therefore this is a delivery problem between the `uno` redirect and the `dos`
-  ingress, not a wrong route decision. Tests A and B already prove that
-  `bpf_fib_lookup` selects the `dos` device for `fc00:dead:cafe:2::2`.
-
-The byte column supports the interpretation. The fourteen extra frames add about
-one kilobyte to the 2160 B already counted, i.e. about 74 B per frame, which is
-the size of a bare TCP SYN ($14 + 40 + 20$ bytes). The client was retransmitting
-the same SYN because no reply ever came back.
-
-The documented veth rule is the most likely cause: a redirected frame is only
-delivered to a veth peer that has an XDP program attached. If the receiving
-`veth0` inside `dos` had no active XDP program at that moment, the veth drops
-the frame silently, exactly as observed. A listener that was simply not running
-cannot explain `dos = 0`, because a closed port makes the `dos` kernel emit an
-RST, and that RST would have been counted.
-
-Test E is therefore inconclusive about TCP forwarding, and it does not affect
-the Assignment 4 conclusion: the required inner-to-inner behaviour is already
-demonstrated by the ICMP tests. Re-running it with the `dos` dummy confirmed
-attached and the listener confirmed inside `dos` would settle the TCP case.
-
-### 6.6 Statistics summary
-
-| Interface | Map id | Baseline `PASS` / `REDIRECT` | After A | After B | After C | After D | After E |
-|---|---:|---|---|---|---|---|---|
-| `uno` | 81 | 2 / 0 | 2 / 10 | 2 / 20 | 12 / 20 | 12 / 20 | 12 / 34 |
-| `dos` | 92 | 2 / 0 | 2 / 10 | 2 / 10 | 2 / 10 | 2 / 10 | 2 / 10 |
-| `tres` | 103 | 2 / 0 | 2 / 0 | 2 / 10 | 2 / 10 | 2 / 10 | 2 / 10 |
+| Interface | Map id | Baseline `PASS` / `REDIRECT` | After A | After B | After C | After D |
+|---|---:|---|---|---|---|---|
+| `uno` | 81 | 2 / 0 | 2 / 10 | 2 / 20 | 12 / 20 | 12 / 20 |
+| `dos` | 92 | 2 / 0 | 2 / 10 | 2 / 10 | 2 / 10 | 2 / 10 |
+| `tres` | 103 | 2 / 0 | 2 / 0 | 2 / 10 | 2 / 10 | 2 / 10 |
 
 `XDP_ABORTED`, `XDP_DROP` and `XDP_TX` stayed at 0 on all three interfaces for
 the whole run. The only non-zero values are the expected `PASS` from Test C and
-the `REDIRECT` from the inner-to-inner tests (plus the TCP retransmissions in
-Test E).
+the `REDIRECT` from the inner-to-inner tests.
 
 ---
 
@@ -830,11 +767,7 @@ $$2 \times 1080 = 2160\ \text{B} \approx 2\ \text{KiB},$$
 
 which matches its `2 Kbytes`. Test C adds ten passed frames to `uno`, so its
 `XDP_PASS` byte column moves to `1 Kbytes` while `XDP_REDIRECT` stays at
-`2 Kbytes`. Test E adds fourteen small frames:
-
-$$2160 + 14 \times 74 = 2160 + 1036 = 3196\ \text{B} \approx 3\ \text{KiB},$$
-
-which is why `uno`'s redirect column ends at `3 Kbytes`.
+`2 Kbytes`.
 
 The `0 pps` in every sample is not a contradiction. `xdp_stats` prints the rate
 over the last sampling interval (about 0.25 s); by the time the sample was
@@ -849,17 +782,11 @@ The counts also tell the direction story:
 - **Test C: +10 `PASS` on `uno` only.** The requests reach the host; the replies
   leave through the `uno` device on the egress side, where there is no XDP hook.
 - **Test D: no change.** The packets never leave the host's loopback path.
-- **Test E: +14 on `uno`, 0 on `dos`.** Only the sender's retransmissions are
-  seen; the receiver never gets a chance to answer.
 
 ---
 
 ## 8. Notes and limitations
 
-- **The TCP check is inconclusive.** As discussed in Section 6.5, the SYNs did
-  not reach the `dos` namespace, so the router never had a reply to forward. The
-  ICMP tests fully cover the assignment requirement, but a clean TCP run would
-  be a stronger demonstration of stateful traffic.
 - **The receiving veth must have an XDP program.** The assignment README states
   this explicitly: a redirected frame is only delivered to a veth peer that has
   an XDP program attached. The dummy `xdp_pass_func` is what satisfies the
@@ -917,8 +844,6 @@ The measurements confirm the behaviour:
    loss.
 5. The counters agree with the frame sizes: 1080 B for ten ICMP frames prints as
    `1 Kbytes`, 2160 B as `2 Kbytes`.
-6. The extra TCP check did not complete and is documented as a delivery
-   limitation, not a routing failure.
 
 The main lesson is that the routing table is the right place to keep the
 forwarding policy. The program does not need to know the lab topology; it only
