@@ -32,6 +32,8 @@ struct {
 	__uint(pinning, LIBBPF_PIN_BY_NAME);
 } redirect_params SEC(".maps");
 
+
+/*IMPLEMENTED FOR ASSIGNMENT 1*/
 static __always_inline void swap_src_dst_mac(struct ethhdr *eth)
 {
 	unsigned char tmp[ETH_ALEN];
@@ -77,7 +79,10 @@ static __always_inline __u16 icmp_checksum_diff(__u16 seed,
 	return csum_fold_helper(csum);
 }
 
+/*IMPLEMENTED FOR ASSIGNMENT 1 - END*/
+
 SEC("xdp")
+/*This function was implemented for assignment 1*/
 int xdp_icmp_echo_func(struct xdp_md *ctx)
 {
 	void *data_end = (void *)(long)ctx->data_end;
@@ -148,6 +153,8 @@ int xdp_icmp_echo_func(struct xdp_md *ctx)
 out:
 	return xdp_stats_record_action(ctx, action);
 }
+
+/*This function was implemented for assignment 1 - END*/
 
 /* Assignment 2 */
 SEC("xdp")
@@ -224,7 +231,13 @@ out:
 /* from include/net/ip.h */
 static __always_inline int ip_decrease_ttl(struct iphdr *iph)
 {
-	/* Assignment 4: see samples/bpf/xdp_fwd_kern.c from the kernel */
+	/* Decrementing the TTL changes the IPv4 header, so the header
+	 * checksum must be updated too: add 0x0100 with end-around carry.
+	 */
+	__u32 check = (__u32)iph->check;
+
+	check += (__u32)bpf_htons(0x0100);
+	iph->check = (__sum16)(check + (check >= 0xFFFF));
 	return --iph->ttl;
 }
 
@@ -261,11 +274,17 @@ int xdp_router_func(struct xdp_md *ctx)
 		if (iph->ttl <= 1)
 			goto out;
 
-		/* Assignment 4: fill the fib_params structure for the AF_INET case */
+		fib_params.family = AF_INET;
+		fib_params.ipv4_src = iph->saddr;
+		fib_params.ipv4_dst = iph->daddr;
+		fib_params.l4_protocol = iph->protocol;
+		fib_params.sport = 0;
+		fib_params.dport = 0;
+		fib_params.tot_len = bpf_ntohs(iph->tot_len);
 	} else if (h_proto == bpf_htons(ETH_P_IPV6)) {
 		/* These pointers can be used to assign structures instead of executing memcpy: */
-		/* struct in6_addr *src = (struct in6_addr *) fib_params.ipv6_src; */
-		/* struct in6_addr *dst = (struct in6_addr *) fib_params.ipv6_dst; */
+		struct in6_addr *src = (struct in6_addr *)fib_params.ipv6_src;
+		struct in6_addr *dst = (struct in6_addr *)fib_params.ipv6_dst;
 
 		ip6h = data + nh_off;
 		if (ip6h + 1 > data_end) {
@@ -276,7 +295,13 @@ int xdp_router_func(struct xdp_md *ctx)
 		if (ip6h->hop_limit <= 1)
 			goto out;
 
-		/* Assignment 4: fill the fib_params structure for the AF_INET6 case */
+		fib_params.family = AF_INET6;
+		*src = ip6h->saddr;
+		*dst = ip6h->daddr;
+		fib_params.l4_protocol = ip6h->nexthdr;
+		fib_params.sport = 0;
+		fib_params.dport = 0;
+		fib_params.tot_len = bpf_ntohs(ip6h->payload_len) + sizeof(*ip6h);
 	} else {
 		goto out;
 	}
@@ -291,11 +316,12 @@ int xdp_router_func(struct xdp_md *ctx)
 		else if (h_proto == bpf_htons(ETH_P_IPV6))
 			ip6h->hop_limit--;
 
-		/* Assignment 4: fill in the eth destination and source
-		 * addresses and call the bpf_redirect function */
-		/* memcpy(eth->h_dest, ???, ETH_ALEN); */
-		/* memcpy(eth->h_source, ???, ETH_ALEN); */
-		/* action = bpf_redirect(???, 0); */
+		/* FIB lookup succeeded: rewrite the L2 header with the MACs
+		 * of the next hop and transmit out the resolved egress port.
+		 */
+		memcpy(eth->h_dest, fib_params.dmac, ETH_ALEN);
+		memcpy(eth->h_source, fib_params.smac, ETH_ALEN);
+		action = bpf_redirect(fib_params.ifindex, 0);
 		break;
 	case BPF_FIB_LKUP_RET_BLACKHOLE:    /* dest is blackholed; can be dropped */
 	case BPF_FIB_LKUP_RET_UNREACHABLE:  /* dest is unreachable; can be dropped */
