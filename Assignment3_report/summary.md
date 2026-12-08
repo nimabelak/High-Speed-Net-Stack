@@ -416,6 +416,9 @@ fresh run above produced 0 → 10 → 13 on both sides.
 | `assignment2_2.md` | `packet03`, Assignment 2 | hard-coded redirect |
 | `assignment2_3.md` | `packet03`, Assignment 3 | map-based bidirectional router |
 
+For a clean reset before any of these, use the shared unload/teardown/setup
+block in [`README.md`](README.md#fresh-start-for-the-packet03-reports).
+
 ---
 
 ## 8. What's next
@@ -430,12 +433,22 @@ limitation that motivates it.
 
 ## 9. Quick start (fresh day)
 
+The canonical unload/teardown/setup block lives in
+[`README.md`](README.md#fresh-start-for-the-packet03-reports). It resets
+`test`, `left` and `right`, deletes the pinned maps, and creates the
+environments again. After it, read the new addresses:
+
 ```bash
 cd /home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/packet03-redirecting
-eval $(../testenv/testenv.sh alias)
+eval "$(../testenv/testenv.sh alias)"
 
-t setup -n left
-t setup -n right
+t exec -n left  -- ip -6 -br addr show veth0
+t exec -n right -- ip -6 -br addr show veth0
+```
+
+Then build, load, and configure the map-based router:
+
+```bash
 make
 
 t load -n left  -- --prog-name xdp_redirect_map_func xdp_prog_kern.o
@@ -447,28 +460,19 @@ t exec -n right -- ./xdp-loader load --prog-name xdp_pass_func veth0 xdp_prog_ke
 t redirect right left
 ```
 
-A reboot normally clears bpffs, so counters start at zero. If they do not,
-remove the stale pins first:
+Ping the peer's **inner** address (the values below are from the lab used for
+this recording; substitute what the commands above print):
 
 ```bash
-t unload -n left  -- --all || true
-t unload -n right -- --all || true
-t teardown -n left
-t teardown -n right
-sudo rm -rf /sys/fs/bpf/left /sys/fs/bpf/right
+# terminal 2: left inner to right inner
+t exec -n left -- ping -6 -c 5 fc00:dead:cafe:6::2
+
+# terminal 3: right inner to left inner
+t exec -n right -- ping -6 -c 5 fc00:dead:cafe:5::2
 ```
 
-Then ping between the inner interfaces (one terminal each):
-
-```bash
-# terminal 2
-t enter -n left
-ping -c 5 fc00:dead:cafe:2::2
-
-# terminal 3
-t enter -n right
-ping -c 5 fc00:dead:cafe:1::2
-```
+Both should report 5 received. `t stats -n left` and `t stats -n right` should
+each show ten `XDP_REDIRECT` decisions after the two runs.
 
 > **In one sentence:** the three assignments progress from generating a reply in
 > XDP, to redirecting a frame with a hard-coded target, to a bidirectional

@@ -1,4 +1,0 @@
-Three items remain against the original assignments.
-1. AF_XDP exercise 2 — missing sender-side evidence. The custom program and RX counters support the every-other-packet behavior. A sender-side ping transcript showing the icmp_seq gaps would demonstrate which requests actually received replies.
-2. AF_XDP exercise 3 — userspace replies remain untested and disabled. The reply branch in process_packet() is guarded by if (false). Completing this exercise requires activating and testing the handler, then recording successful IPv6 pings alongside rising AF_XDP RX and TX counters.
-3. Packet03 exercise 2 — one Ethernet field is missing. The tutorial asks for the left outer MAC as the forwarded frame’s source and the left inner MAC as its destination. Your code sets the destination correctly. The capture shows that the source remains the right inner MAC. Updating eth->h_source and repeating the Ethernet capture would close this gap.

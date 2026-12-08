@@ -169,14 +169,14 @@ int xdp_redirect_func(struct xdp_md *ctx)
 	/* Assignment 2: values for the *left* environment. These are specific to
 	 * one `t setup`; re-read them if the environment is recreated.
 	 *
-	 *   dst     = MAC of the left inner interface (veth0 inside netns left)
+	 *   dst     = X2 = MAC of the left inner interface (veth0 inside netns left)
 	 *   ifindex = ifindex of the left outer interface (host device "left")
 	 *
 	 * Read them with:
 	 *   sudo ip netns exec left cat /sys/class/net/veth0/address
 	 *   cat /sys/class/net/left/ifindex
 	 */
-	unsigned char dst[ETH_ALEN] = { 0x62, 0x94, 0x0b, 0xf2, 0x1d, 0xc1 };
+	unsigned char dst[ETH_ALEN] = { 0xfa, 0xba, 0x40, 0x00, 0x0d, 0xa1 };
 	unsigned int ifindex = 4;
 
 	/* These keep track of the next header type and iterator pointer */
@@ -187,7 +187,9 @@ int xdp_redirect_func(struct xdp_md *ctx)
 	if (eth_type == -1)
 		goto out;
 
-	/* Rewrite the destination MAC and redirect out of the left interface */
+	/* Set the destination to the left inner veth0 (X2) and redirect out of
+	 * the left interface. The reference solution leaves the source MAC as
+	 * it arrived. */
 	memcpy(eth->h_dest, dst, ETH_ALEN);
 	action = bpf_redirect(ifindex, 0);
 
