@@ -32,6 +32,13 @@ struct {
 	__uint(pinning, LIBBPF_PIN_BY_NAME);
 } redirect_params SEC(".maps");
 
+struct {
+	__uint(type, BPF_MAP_TYPE_PERCPU_ARRAY);
+	__type(key, __u32);
+	__type(value, __u32);
+	__uint(max_entries, 1);
+} drop_counter SEC(".maps");
+
 
 /*IMPLEMENTED FOR ASSIGNMENT 1*/
 static __always_inline void swap_src_dst_mac(struct ethhdr *eth)
@@ -176,8 +183,8 @@ int xdp_redirect_func(struct xdp_md *ctx)
 	 *   sudo ip netns exec left cat /sys/class/net/veth0/address
 	 *   cat /sys/class/net/left/ifindex
 	 */
-	unsigned char dst[ETH_ALEN] = { 0xfa, 0xba, 0x40, 0x00, 0x0d, 0xa1 };
-	unsigned int ifindex = 4;
+	unsigned char dst[ETH_ALEN] = { 0x92, 0xb9, 0x51, 0xa2, 0x74, 0x5a };
+	unsigned int ifindex = 5;
 
 	/* These keep track of the next header type and iterator pointer */
 	nh.pos = data;
@@ -258,6 +265,13 @@ int xdp_router_func(struct xdp_md *ctx)
 	int rc;
 	int action = XDP_PASS;
 
+
+	__u32 cnt_key = 0;
+	__u32 *cnt = bpf_map_lookup_elem(&drop_counter, &cnt_key);
+
+	if (cnt && ((*cnt)++ & 1))
+		return xdp_stats_record_action(ctx, XDP_DROP);
+
 	nh_off = sizeof(*eth);
 	if (data + nh_off > data_end) {
 		action = XDP_DROP;
@@ -272,6 +286,7 @@ int xdp_router_func(struct xdp_md *ctx)
 			action = XDP_DROP;
 			goto out;
 		}
+		
 
 		if (iph->ttl <= 1)
 			goto out;
