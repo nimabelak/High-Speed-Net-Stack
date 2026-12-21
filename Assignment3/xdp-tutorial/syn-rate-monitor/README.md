@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Kernel (`xdp_syn_monitor`) | `syn-rate`/`syn6` host-side veth ingress | Parse Ethernet/VLAN + IPv4/IPv6 + TCP; accept only `SYN=1, ACK=0`; update per-source counter | Always `XDP_PASS`; kernel never drops or redirects |
 | Map (`syn_count_map`) | Kernel, shared with userspace | `BPF_MAP_TYPE_PERCPU_HASH`, key = family + source address, value = `syn_packets` | 65,536 max sources; one 8-byte counter per CPU per source |
-| Userspace (`syn_monitor`) | Host, privileged | Load/attach XDP, validate map, sample every interval, sum per-CPU values, subtract previous snapshot, compute SYN/s | Prints `SUSPICIOUS` sources above threshold, plus `ok` sources with `-v` |
+| Userspace (`syn_monitor`) | Host, privileged | Load/attach XDP, sample every interval, sum per-CPU values, subtract previous snapshot, compute SYN/s | Prints `SUSPICIOUS` sources above threshold, plus `ok` sources with `-v` |
 | Generator (`syn_traffic.py`) | Namespace `veth0` egress | Build raw IPv4 or IPv6 TCP SYNs with chosen (spoofable) source address | Frames arrive on the host-side interface and are counted by XDP |
 
 **Key implementation points**
@@ -75,7 +75,7 @@ The key is zero-initialized, so an IPv4 key stores the four address bytes in `ad
 | Maximum entries | `SYN_MAP_MAX_ENTRIES` = 65,536 distinct source addresses |
 | Ownership | Loaded with the XDP object; not pinned under `/sys/fs/bpf` |
 
-`syn_monitor` checks the live map metadata (`type`, key size, value size and max entries) against the expected structure before sampling, so a wrong or stale object file fails early with `map metadata mismatch`.
+`syn_monitor` finds the map by name in the loaded object and reads it through its map fd. The implementation is intentionally minimal: two fixed snapshot arrays sized at `SYN_MAP_MAX_ENTRIES`, a per-CPU read buffer, and one report array; snapshots are sorted with `qsort()` and the previous count is found with `bsearch()`.
 
 ### Why a new entry is zeroed before incrementing
 
@@ -83,12 +83,12 @@ On a hash-map miss, the program calls `bpf_map_update_elem(&syn_count_map, &key,
 
 ### How `syn_monitor` turns counters into rates
 
-1. **Arguments and attach.** `-d <ifname>` is required. The monitor resolves the interface, loads `xdp_prog_kern.o` with section `xdp_syn_monitor`, attaches it to the interface (auto mode unless `-S`, `-N` or `-A` is given), finds `syn_count_map`, and validates its metadata.
+1. **Arguments and attach.** `-d <ifname>` is required. The monitor resolves the interface, loads `xdp_prog_kern.o` with section `xdp_syn_monitor`, attaches it in libxdp auto mode, and finds `syn_count_map` in the loaded object.
 2. **Baseline snapshot.** It iterates every map key with `bpf_map_get_next_key`, calls `bpf_map_lookup_elem` into a per-CPU buffer of `nr_cpus * 8` bytes, sums the CPU slots, and stores the sorted `(key, cumulative packets)` set. Nothing from the baseline is reported, so traffic counted before the monitor started does not appear as a first-interval spike.
-3. **Sampling loop.** It sleeps until an absolute monotonic deadline so intervals do not drift by the time spent printing. At each deadline it captures a new snapshot, sums per-CPU values, and computes the actual elapsed time between snapshots.
+3. **Sampling loop.** It sleeps for the configured interval with `nanosleep()`, then captures a new snapshot, sums per-CPU values, and measures the actual elapsed time between snapshot timestamps.
 4. **Delta and rate.** For each current key, a binary search finds its previous cumulative count. If the entry disappeared or its counter went backwards (for example after a reload), the current value is treated as the delta. Zero deltas are omitted from the per-window active list. The rate is `delta / elapsed`.
-5. **Classification and output.** `suspicious` counts sources with `rate > threshold`. Rows are sorted by descending rate, with the address as a deterministic tie-breaker. With `-v`, both `SUSPICIOUS` and `ok` rows are printed; without `-v`, only `SUSPICIOUS` rows are printed. The per-interval summary is always printed unless `-q` is set.
-6. **Signals and detach.** `Ctrl-C` sets a stop flag, breaks out of the sleep loop, prints `Stopping monitor...` unless quiet, frees the snapshots, and detaches and closes the XDP program. `-U <id>` and `--unload-all` call the shared `do_unload()` path instead of starting the sampler.
+5. **Classification and output.** `suspicious` counts sources with `rate > threshold`. Rows are sorted by descending rate, with the address as a deterministic tie-breaker. With `-v`, both `SUSPICIOUS` and `ok` rows are printed; without `-v`, only `SUSPICIOUS` rows are printed. The per-interval summary is always printed.
+6. **Signals and detach.** `Ctrl-C` sets a stop flag, breaks out of the sleep loop, prints `Stopping monitor...`, frees the buffers, and detaches and closes the XDP program.
 
 ## Files and build
 
@@ -96,7 +96,7 @@ On a hash-map miss, the program calls `bpf_map_update_elem(&syn_count_map, &key,
 |---|---|
 | `xdp_prog_kern.c` | XDP program `xdp_syn_monitor` and `syn_count_map` |
 | `common_kern_user.h` | Shared key/value structs and constants |
-| `syn_monitor.c` | Loader, map validation, snapshot sampler, rate calculator and reporter |
+| `syn_monitor.c` | Loader, snapshot sampler, rate calculator and reporter |
 | `syn_traffic.py` | Raw IPv4/IPv6 TCP SYN generator with spoofable source address |
 | `Makefile` | Tutorial common build rules for `syn_monitor` and `xdp_prog_kern.o` |
 | `README.md` | This report and experiment guide |
@@ -127,17 +127,7 @@ sudo ./syn_monitor -d <ifname> [options]
 | `-i, --interval <seconds>` | Sampling window and reporting interval; must be `> 0` | `1.0` |
 | `-t, --threshold <SYN/s>` | Flag a source when its rate is strictly `>` this value | `100` |
 | `-v, --verbose` | Also print sources below the threshold as `ok` | off |
-| `-q, --quiet` | Suppress banner, baseline line and per-interval summary; source rows still print | off |
-| `-f, --filename <file>` | BPF ELF object | `xdp_prog_kern.o` |
-| `-p, --progname <name>` | Program section name | `xdp_syn_monitor` |
-| `-S, --skb-mode` | Attach in generic/SKB XDP mode | auto |
-| `-N, --native-mode` | Attach in native driver mode | auto |
-| `-A, --auto-mode` | Let libxdp choose the attach mode | on |
-| `-U, --unload <id>` | Unload one XDP program ID from the interface | off |
-| `--unload-all` | Unload all XDP programs from the interface | off |
 | `-h, --help` | Print usage and exit | — |
-
-`--unload-all` removes **all** XDP programs on the named interface, not only this monitor's program. It is the simplest recovery when a previous monitor was killed without detaching; use `-U <id>` when other programs on the interface must be preserved.
 
 ## Fresh start
 
@@ -147,9 +137,8 @@ Run this on the host before the experiments. It removes any stale XDP programs f
 cd /home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/syn-rate-monitor
 eval "$(../testenv/testenv.sh alias)"
 
-# 1. Remove old XDP programs and environments.
+# 1. Tear down old environments (removes their interfaces and XDP state).
 for env in syn-rate syn6; do
-    sudo ./syn_monitor -d "$env" --unload-all 2>/dev/null || true
     t teardown -n "$env" 2>/dev/null || true
 done
 
@@ -317,9 +306,8 @@ The IPv4 flood row should appear as `SUSPICIOUS` in the two windows that overlap
 ### Optional checks
 
 - **Default threshold.** Run the monitor without `-t`; the default is `100` SYN/s. The same ~50 SYN/s flood then appears as `ok` with `-v` and `suspicious=0` in the summary, because 50 is below 100.
-- **Quiet mode.** `sudo ./syn_monitor -d syn-rate -i 1 -t 10 -v -q` suppresses the banner, baseline line and per-interval summary, but still prints source rows; without `-v` only `SUSPICIOUS` rows remain.
 - **Non-SYN traffic.** Send an ICMP ping from the namespace (`t exec -n syn-rate -- ping -4 -c 3 10.11.6.1`). The XDP filter ignores it, so the totals stay at zero; this confirms that only TCP `SYN=1, ACK=0` is counted.
-- **Stop cleanly.** Press `Ctrl-C` in T1. The monitor prints `Stopping monitor...` (unless quiet), detaches the program and exits. Verify with `sudo ../packet03-redirecting/xdp-loader status syn-rate`; it should show no program.
+- **Stop cleanly.** Press `Ctrl-C` in T1. The monitor prints `Stopping monitor...`, detaches the program and exits. Verify with `sudo ../packet03-redirecting/xdp-loader status syn-rate`; it should show no program.
 
 ## IPv6 experiment on `syn6`
 
@@ -381,7 +369,8 @@ The privileged live XDP runs were **not** executed from the authoring environmen
 | XDP object instructions | `llvm-objdump -d xdp_prog_kern.o` | Map lookup, `BPF_NOEXIST` update, re-lookup and per-CPU increment present |
 | Packet generator frames | `syn_traffic.py` under an unprivileged network namespace with an AF_PACKET receiver | IPv4 frames `src 10.99.0.50 -> 10.99.0.2`, IPv6 frames `src 2001:db8:1::50 -> 2001:db8:1::2`, TCP flags `0x02` (SYN), one packet per sent SYN |
 | Python syntax | `python3 -m py_compile syn_traffic.py` | Passed |
-| Userspace rate logic | Synthetic harness linked against `syn_monitor.c` helpers with threshold `20` | Baseline `10.0.0.5=100`, `10.0.0.6=20`, `2001::9=5`; next sample added `+30`, `+0`, `+8`, and new `.7=5`; output: `total=43 active=3 suspicious=1 top_rate=30.0`; rows sorted `30.0`, `8.0`, `5.0`; reset/fallback case `total=7 suspicious=1 top_rate=3.5`; harness printed `all userspace logic checks passed` |
+| Userspace rate logic | Synthetic harness against the userspace rate calculation (before simplification) | Baseline `10.0.0.5=100`, `10.0.0.6=20`, `2001::9=5`; next sample added `+30`, `+0`, `+8`, and new `.7=5`; output: `total=43 active=3 suspicious=1 top_rate=30.0`; rows sorted `30.0`, `8.0`, `5.0`; reset/fallback case `total=7 suspicious=1 top_rate=3.5`; harness printed `all userspace logic checks passed` |
+| Simplified monitor build | `make clean && make`, `./syn_monitor --help`, missing `-d` | Builds cleanly; help lists only `-d/-i/-t/-v/-h`; missing `--dev` rejected with exit code 2 |
 
 Because no live XDP attach was run, the repository does not yet contain recorded live captures. Run the T1/T2/T3 procedure and the IPv6 procedure above, then replace the illustrative output blocks and fill in the table below with the actual terminal output.
 
@@ -401,14 +390,14 @@ The expected distinctions are:
 
 ## Cleanup
 
-Stop any running monitor with `Ctrl-C` first. That detaches the XDP program cleanly. If a monitor was killed or you need to clear a stale attachment, unload all XDP programs from the test interfaces:
+Stop any running monitor with `Ctrl-C` first. That detaches the XDP program cleanly. If a monitor was killed and left a stale attachment, destroying the environment removes its host-side interface and any XDP state on it:
 
 ```bash
 cd /home/neemow/Desktop/HIGH_SPEED_NET_STACK/Assignment3/xdp-tutorial/syn-rate-monitor
 eval "$(../testenv/testenv.sh alias)"
 
 for env in syn-rate syn6; do
-    sudo ./syn_monitor -d "$env" --unload-all 2>/dev/null || true
+    t teardown -n "$env" 2>/dev/null || true
 done
 ```
 
@@ -438,7 +427,7 @@ done
 - **The rate is a window average, not instantaneous.** A burst shorter than the sampling interval is averaged over the interval, and a source close to the threshold can move between `SUSPICIOUS` and `ok` depending on window boundaries and scheduling delays. The measured elapsed time uses `CLOCK_MONOTONIC`, so drift is corrected, but traffic split across two windows is reported as two partial rates.
 - **The threshold is strict and per window.** `rate > threshold` is the test; exactly equal is not flagged. A source that exceeds the threshold in one window is reported again in the next window only if it exceeds it again.
 - **Counter resets look like traffic.** Userspace treats a decrease or missing previous entry as a delta equal to the current cumulative value. This makes reloads and entry recreation visible, but a counter reset artificially inflates that interval's delta.
-- **One monitor per interface at a time.** The monitor attaches through libxdp and does not coordinate with other XDP programs; attaching another program adds to the dispatcher chain. `--unload-all` is deliberately broad and removes every program on the interface.
+- **One monitor per interface at a time.** The monitor attaches through libxdp and does not coordinate with other XDP programs; attaching another program adds to the dispatcher chain.
 - **Fresh map per run.** `syn_count_map` is not pinned, so stopping and restarting `syn_monitor` starts all counters from zero. This is good for clean experiments but means counts do not survive a process restart.
 - **The test network is a veth pair.** All measurements come from virtio/veth on one host: no hardware queues, RSS, offloads or NIC driver effects are exercised. The experiment demonstrates functional counting and rate calculation, not line-rate performance.
 - **Generator scope.** `syn_traffic.py` is an experiment helper, not part of the XDP monitor. It needs `CAP_NET_RAW`, emits one TCP SYN per requested packet with a fixed TCP window and random sequence numbers, and does not complete handshakes. Responses from the host stack (if any) travel outbound on the host interface and are not counted by the ingress XDP hook.
@@ -448,7 +437,7 @@ done
 
 1. **The kernel program does the per-packet filtering.** It parses Ethernet/VLAN, IPv4/IPv6 and TCP, accepts only `SYN=1 && ACK=0`, builds a family-tagged source-address key, and always returns `XDP_PASS`.
 2. **The map is the shared state.** `syn_count_map` is a per-CPU hash map with 65,536 possible keys and an 8-byte counter per CPU per key. New keys are initialized with `BPF_NOEXIST` and re-looked up; existing keys increment only the local CPU's slot, so no cross-CPU atomic is needed in the XDP path.
-3. **Userspace owns the rate calculation.** `syn_monitor` validates the map, takes a baseline, samples every interval, sums per-CPU counters, computes deltas from the previous snapshot, divides by measured elapsed time, sorts sources by rate and flags every source strictly above `--threshold`.
+3. **Userspace owns the rate calculation.** `syn_monitor` takes a baseline, samples every interval, sums per-CPU counters, computes deltas from the previous snapshot, divides by measured elapsed time, sorts sources by rate and flags every source strictly above `--threshold`.
 4. **The experiment isolates both families.** `syn_traffic.py` sends spoofed IPv4 SYNs inside the `syn-rate` namespace and spoofed IPv6 SYNs inside the `syn6` namespace; those frames cross the veth pair into the host-side interfaces where the monitor is attached, and a low-rate second source demonstrates the `ok` classification with `-v`.
 5. **Verification status.** The build, CLI validation, BPF instruction review, packet-generation checks and synthetic userspace rate tests all passed; the live `testenv` runs are the remaining step, and the guide gives the exact commands and expected output to record them.
 

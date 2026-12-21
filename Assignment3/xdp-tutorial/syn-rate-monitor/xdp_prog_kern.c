@@ -184,6 +184,12 @@ int xdp_syn_monitor(struct xdp_md *ctx)
 	 * Look up the source key. A hit returns a pointer to the current
 	 * CPU's `struct syn_count` value. That pointer is valid only for the
 	 * duration of this program invocation.
+	 * Behavior for syn_count_map:
+
+		The kernel hashes/searches key in the map.
+		If found, it returns a pointer to the current CPU’s struct syn_count value.
+		If not found, it returns NULL.
+		The returned pointer is only valid while this BPF program invocation is running. You cannot save it for later.
 	 */
 	cnt = bpf_map_lookup_elem(&syn_count_map, &key);
 	if (!cnt) {
@@ -202,6 +208,13 @@ int xdp_syn_monitor(struct xdp_md *ctx)
 		 *
 		 * EXPERIMENT: try passing BPF_ANY here instead of BPF_NOEXIST
 		 * and think about why that could reset another CPU's counter.
+		 * Arguments:
+
+			Argument			Meaning here
+			&syn_count_map		Map to update
+			&key				Key to insert or update
+			&zero				Pointer to the value to copy in
+			BPF_NOEXIST			Only insert if the key does not already exist
 		 */
 		bpf_map_update_elem(&syn_count_map, &key, &zero, BPF_NOEXIST);
 		cnt = bpf_map_lookup_elem(&syn_count_map, &key);
